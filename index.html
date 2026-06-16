@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sociología Arcade: Scrabble Edition</title>
+    <style>
+        :root {
+            --bg-color: #060214;
+            --arcade-frame: #1b0a3a;
+            --arcade-bezel: #0d041c;
+            --neon-pink: #ff007f;
+            --neon-cyan: #00f0ff;
+            --neon-green: #39ff14;
+            --neon-yellow: #fffb00;
+            --tile-bg: #ffb703;
+            --tile-text: #201400;
+            --text-color: #f0ecf4;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Capas de Efectos Especiales de Fondo */
+        #fx-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #storm-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9;
+            background-color: rgba(0, 0, 0, 0);
+            transition: background-color 0.1s;
+        }
+
+        /* Mueble Arcade */
+        #arcade-cabinet {
+            width: 100%;
+            max-width: 480px;
+            background-color: var(--arcade-frame);
+            border: 4px solid var(--neon-pink);
+            box-shadow: 0 0 30px rgba(255, 0, 127, 0.4), inset 0 0 15px rgba(0, 0, 0, 0.8);
+            border-radius: 20px;
+            padding: 15px;
+            position: relative;
+            z-index: 5;
+        }
+
+        /* Marquesina Superior */
+        .marquee {
+            text-align: center;
+            background-color: #000;
+            border: 2px solid var(--neon-cyan);
+            padding: 8px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+        }
+
+        .marquee h1 {
+            margin: 0;
+            font-size: 18px;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 8px rgba(0, 240, 255, 0.8);
+            letter-spacing: 2px;
+            font-weight: bold;
+        }
+
+        /* Pantalla CRT */
+        .crt-screen {
+            background-color: var(--arcade-bezel);
+            border-radius: 10px;
+            border: 3px solid #2d1b4e;
+            padding: 12px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,1);
+            position: relative;
+        }
+
+        /* Dashboard de Datos (HUD) */
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 4px rgba(255, 251, 0, 0.5);
+            border-bottom: 1px dashed rgba(0, 240, 255, 0.3);
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+            font-weight: bold;
+        }
+
+        /* Contenedor de Imagen Interactiva Dinámica */
+        #art-container {
+            width: 100%;
+            height: 100px;
+            background-color: #05020c;
+            border: 1px solid rgba(255, 0, 127, 0.3);
+            border-radius: 6px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #vector-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .clue-box {
+            font-size: 13px;
+            line-height: 1.4;
+            color: #fff;
+            min-height: 54px;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        /* Espacios del Tablero de Letras */
+        .board-slots {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 15px;
+            min-height: 40px;
+            width: 100%;
+        }
+
+        .slot {
+            width: 28px;
+            height: 34px;
+            border: 2px solid #3d246b;
+            background-color: rgba(0, 0, 0, 0.4);
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 15px;
+            font-weight: bold;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 4px var(--neon-cyan);
+        }
+
+        .slot.filled {
+            border: none;
+            background: linear-gradient(135deg, #ffca3a, #ffb703);
+            color: var(--tile-text);
+            text-shadow: none;
+            box-shadow: 0 3px 0 #b07d00, inset 0 1px 0 rgba(255,255,255,0.6);
+        }
+
+        /* Atril de Scrabble */
+        .rack-container {
+            background-color: #0a0414;
+            border: 2px solid #3d246b;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+
+        .scrabble-rack {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .tile {
+            width: 32px;
+            height: 38px;
+            background: linear-gradient(135deg, #ffca3a, #ffb703);
+            color: var(--tile-text);
+            font-size: 16px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #b07d00, inset 0 1px 0 rgba(255,255,255,0.6);
+            transition: transform 0.05s;
+        }
+
+        .tile:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #b07d00;
+        }
+
+        .tile.used {
+            opacity: 0.15;
+            pointer-events: none;
+            transform: translateY(3px);
+            box-shadow: none;
+        }
+
+        /* Panel de Botones Arcade */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn {
+            font-family: inherit;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 12px;
+            cursor: pointer;
+            border: none;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-align: center;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+            position: relative;
+        }
+
+        .btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.4);
+        }
+
+        .btn-clear {
+            background-color: #570024;
+            color: #ffb3d1;
+            border: 1px solid var(--neon-pink);
+        }
+
+        .btn-submit {
+            background-color: #004d57;
+            color: #b3f7ff;
+            border: 1px solid var(--neon-cyan);
+        }
+
+        .btn-next {
+            background: linear-gradient(180deg, #2cfc03, #179600);
+            color: #000;
+            grid-column: span 2;
+            font-size: 14px;
+            box-shadow: 0 4px 0 #0d5400;
+        }
+
+        /* Barra de Progreso */
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background-color: #120726;
+            border-radius: 3px;
+            margin-top: 15px;
+            overflow: hidden;
+            border: 1px solid #2d1b4e;
+        }
+
+        #progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: var(--neon-pink);
+            box-shadow: 0 0 8px var(--neon-pink);
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="fx-canvas"></canvas>
+<div id="storm-overlay"></div>
+
+<div id="arcade-cabinet">
+    <div class="marquee">
+        <h1>SOCIOLOGIA::ARCADE</h1>
+    </div>
+
+    <div class="crt-screen">
+        <div id="hud">
+            <div>FASE: <span id="hud-level">01/30</span></div>
+            <div>SCORE: <span id="hud-score">00000</span></div>
+        </div>
+
+        <div id="art-container">
+            <canvas id="vector-canvas"></canvas>
+        </div>
+
+        <div id="game-core">
+            <!-- Interfaz cargada dinámicamente -->
+        </div>
+
+        <div class="progress-container">
+            <div id="progress-bar"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 30 Preguntas Técnicas de Sociología y Cultura
+    const dataset = [
+        { answer: "CULTURA", clue: "Sistema de creencias, valores, normas y artefactos compartidos que una sociedad produce y transmite." },
+        { answer: "ETNOCENTRISMO", clue: "Práctica de juzgar otras culturas usando los estándares y sesgos de la cultura propia." },
+        { answer: "VALORES", clue: "Pautas morales e ideales colectivos que definen lo que un grupo considera correcto o deseable." },
+        { answer: "SUBCULTURA", clue: "Segmento de la sociedad que comparte pautas culturales distintivas sin romper con el sistema común." },
+        { answer: "RELATIVISMO", clue: "Enfoque que analiza y comprende las conductas ajenas basándose únicamente en su propio contexto." },
+        { answer: "CONTRACULTURA", clue: "Movimientos culturales que rechazan y se oponen de manera abierta a los valores dominantes." },
+        { answer: "SIMBOLOS", clue: "Cualquier elemento con un significado específico reconocido por los miembros de una cultura." },
+        { answer: "SOCIOLOGIAME", clue: "Estudio sistemático, riguroso y científico de la sociedad, la acción social y los grupos organizados." },
+        { answer: "SOCIALIZACION", clue: "Proceso continuo mediante el cual los individuos aprenden e interiorizan las normas de su entorno." },
+        { answer: "NORMAS", clue: "Reglas y expectativas sociales que regulan la conducta de los miembros en situaciones específicas." },
+        { answer: "LENGUAJE", clue: "Sistema de símbolos verbales o escritos que permite la transmisión de la herencia cultural." },
+        { answer: "ANOMIA", clue: "Estado de aislamiento o desregulación social provocado por la ausencia o colapso de las normas vigentes." },
+        { answer: "ESTRATIFICACION", clue: "División estructurada de la sociedad en capas o jerarquías basadas en el poder, propiedad y prestigio." },
+        { answer: "XENOFOBIA", clue: "Rechazo, miedo o prejuicio sistemático hacia las culturas, sociedades o individuos extranjeros." },
+        { answer: "GLOBALIZACION", clue: "Proceso de interconexión e interdependencia económica, tecnológica y cultural a nivel mundial." },
+        { answer: "SOCIABILIDAD", clue: "Inclinación natural del ser humano a asociarse, vivir en comunidad y formar redes relacionales." },
+        { answer: "DIVERSIDAD", clue: "Coexistencia e interacción de múltiples identidades y expresiones culturales en un mismo territorio." },
+        { answer: "MULTICULTURAL", clue: "Modelo que promueve el reconocimiento y la coexistencia pacífica de diversas culturas sin asimilarlas." },
+        { answer: "IDENTIDAD", clue: "Sentido de pertenencia y autodefinición de un sujeto basado en rasgos culturales compartidos." },
+        { answer: "ACULTURACION", clue: "Proceso de recepción e internalización forzada o voluntaria de elementos de una cultura ajena." },
+        { answer: "INSTITUCION", clue: "Estructura social estable encargada de regular comportamientos fundamentales (Familia, Escuela)." },
+        { answer: "CONSTRUCTO", clue: "Idea o categoría conceptual creada, definida y validada de forma colectiva en un espacio social." },
+        { answer: "PARADIGMA", clue: "Conjunto de teorías, métodos y premisas que guían la investigación científica en una época." },
+        { answer: "EMPATIA", clue: "Capacidad metodológica indispensable para comprender los significados internos de los actores sociales." },
+        { answer: "ESTRUCTURA", clue: "Red organizada de relaciones y posiciones sociales que configuran y restringen la acción humana." },
+        { answer: "IDEOLOGIA", clue: "Sistema de ideas y representaciones que legitiman o disputan las relaciones de poder vigentes." },
+        { answer: "MONOCULTURA", clue: "Tendencia o modelo que impone una única expresión cultural uniforme anulando la pluralidad." },
+        { answer: "ASIMILACION", clue: "Proceso por el cual un grupo minoritario adopta por completo los rasgos de la cultura hegemónica." },
+        { answer: "HEGEMONIA", clue: "Dominación consentida de una clase o grupo sobre otros mediante el control cultural e ideológico." },
+        { answer: "TRADICION", clue: "Patrones de conducta y saberes del pasado que se conservan y transmiten fielmente de generación en generación." }
+    ];
+
+    let currentIndex = 0;
+    let score = 0;
+    let currentSelection = [];
+    let shuffledLetters = [];
+    
+    // Configuración de Motores Gráficos y de Partículas
+    const fxCanvas = document.getElementById("fx-canvas");
+    const fxCtx = fxCanvas.getContext("2d");
+    const stormOverlay = document.getElementById("storm-overlay");
+    let particles = [];
+    let weatherMode = "idle"; // "idle", "victory", "storm"
+    let stormIntensity = 0;
+
+    // Audio Context (Generación de audio sintético nativo)
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+
+    function playGoalSound() {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        
+        // Oscilador Principal (Silbato/Grito eufórico)
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(700, now + 0.15);
+        osc.frequency.exponentialRampToValueAtTime(450, now + 0.6);
+        
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.linearRampToValueAtTime(0.3, now + 0.4);
+        gain.gain.linearRampToValueAtTime(0, now + 0.7);
+        
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.7);
+
+        // Armónico secundario para dar cuerpo de hinchada
+        let osc2 = audioCtx.createOscillator();
+        let gain2 = audioCtx.createGain();
+        osc2.type = "triangle";
+        osc2.frequency.setValueAtTime(130, now);
+        osc2.frequency.exponentialRampToValueAtTime(350, now + 0.2);
+        gain2.gain.setValueAtTime(0.4, now);
+        gain2.gain.linearRampToValueAtTime(0, now + 0.6);
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.start(now);
+        osc2.stop(now + 0.6);
+    }
+
+    function playBooSound() {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        
+        // Oscilador de tono bajo descendente ("Uhhhh")
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.linearRampToValueAtTime(85, now + 0.8);
+        
+        // Filtro pasa bajos para opacar el sonido y darle efecto de lamento colectivo
+        let filter = audioCtx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(300, now);
+
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.linearRampToValueAtTime(0.4, now + 0.5);
+        gain.gain.linearRampToValueAtTime(0, now + 0.9);
+        
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        osc.start(now);
+        osc.stop(now + 0.9);
+    }
+
+    // Inicialización del Motor de Partículas Global
+    function resizeCanvas() {
+        fxCanvas.width = window.innerWidth;
+        fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function createConfetti() {
+        weatherMode = "victory";
+        particles = [];
+        for (let i = 0; i < 120; i++) {
+            particles.push({
+                x: window.innerWidth / 2 + (Math.random() * 60 - 30),
+                y: window.innerHeight / 2 - 50,
+                vx: (Math.random() - 0.5) * 12,
+                vy: (Math.random() * -12) - 5,
+                color: ["#ff007f", "#00f0ff", "#39ff14", "#fffb00", "#ffffff"][Math.floor(Math.random() * 5)],
+                size: Math.random() * 8 + 5,
+                rotation: Math.random() * 360,
+                rSpeed: Math.random() * 10 - 5
+            });
+        }
+    }
+
+    function startStorm() {
+        weatherMode = "storm";
+        particles = [];
+        stormIntensity = 1;
+        // Inyectar gotas de lluvia iniciales
+        for (let i = 0; i < 80; i++) {
+            particles.push({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                vy: Math.random() * 15 + 15,
+                length: Math.random() * 20 + 15
+            });
+        }
+        // Apagar la tormenta progresivamente después de 3 segundos
+        setTimeout(() => {
+            stormIntensity = 0;
+            weatherMode = "idle";
+            particles = [];
+            stormOverlay.style.backgroundColor = "rgba(0,0,0,0)";
+        }, 3000);
+    }
+
+    function updateParticles() {
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+        if (weatherMode === "victory") {
+            particles.forEach((p, idx) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.4; // Gravedad
+                p.rotation += p.rSpeed;
+                
+                fxCtx.save();
+                fxCtx.translate(p.x, p.y);
+                fxCtx.rotate(p.rotation * Math.PI / 180);
+                fxCtx.fillStyle = p.color;
+                fxCtx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+                fxCtx.restore();
+
+                if (p.y > fxCanvas.height) particles.splice(idx, 1);
+            });
+        } else if (weatherMode === "storm") {
+            // Fondo oscuro de tormenta
+            stormOverlay.style.backgroundColor = `rgba(0, 0, 15, ${0.4 * stormIntensity})`;
+
+            // Relámpago aleatorio
+            if (Math.random() < 0.04) {
+                stormOverlay.style.backgroundColor = "rgba(230, 245, 255, 0.85)";
+            }
+
+            particles.forEach(p => {
+                p.y += p.vy;
+                p.x += 1; // Viento leve
+                
+                fxCtx.strokeStyle = "rgba(174,194,224,0.4)";
+                fxCtx.lineWidth = 1.5;
+                fxCtx.beginPath();
+                fxCtx.moveTo(p.x, p.y);
+                fxCtx.lineTo(p.x - 1, p.y + p.length);
+                fxCtx.stroke();
+
+                if (p.y > fxCanvas.height) {
+                    p.y = -20;
+                    p.x = Math.random() * window.innerWidth;
+                }
+            });
+        }
+        requestAnimationFrame(updateParticles);
+    }
+    requestAnimationFrame(updateParticles);
+
+    // Renderizado de Imagen Vectorial Interactiva de Fondo
+    function drawVectorArt() {
+        const vCanvas = document.getElementById("vector-canvas");
+        if (!vCanvas) return;
+        const ctx = vCanvas.getContext("2d");
+        vCanvas.width = vCanvas.offsetWidth;
+        vCanvas.height = vCanvas.offsetHeight;
+
+        ctx.clearRect(0, 0, vCanvas.width, vCanvas.height);
+        
+        // Generar figuras geométricas vectoriales de aspecto abstracto-social
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.4)";
+        ctx.lineWidth = 2;
+
+        // Red de Nodos de Red Social
+        const points = [
+            {x: 40, y: 50}, {x: 120, y: 30}, {x: 200, y: 70}, 
+            {x: 280, y: 20}, {x: 360, y: 80}, {x: 440, y: 40}
+        ];
+
+        ctx.beginPath();
+        points.forEach((p, index) => {
+            if (index === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+
+        // Círculos concéntricos de Influencia Cultural
+        points.forEach((p, idx) => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, (currentIndex % 4 + 1) * 4, 0, Math.PI * 2);
+            ctx.fillStyle = idx % 2 === 0 ? "var(--neon-pink)" : "var(--neon-green)";
+            ctx.fill();
+        });
+    }
+
+    // Lógica Primaria del Juego
+    function initGame() {
+        currentSelection = [];
+        
+        if (currentIndex >= dataset.length) {
+            showEndGame();
+            return;
+        }
+
+        const currentData = dataset[currentIndex];
+        document.getElementById("hud-level").innerText = `${String(currentIndex + 1).padStart(2, '0')}/30`;
+        document.getElementById("progress-bar").style.width = `${(currentIndex / dataset.length) * 100}%`;
+
+        // Preparar pool de caracteres mezclados
+        let letters = currentData.answer.split("");
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        while(letters.length < currentData.answer.length + 3) {
+            letters.push(alphabet.charAt(Math.floor(Math.random() * alphabet.length)));
+        }
+        
+        shuffledLetters = letters.map((l, idx) => ({ letter: l, id: idx }));
+        shuffledLetters.sort(() => Math.random() - 0.5);
+
+        renderUI();
+        drawVectorArt();
+    }
+
+    function renderUI() {
+        const currentData = dataset[currentIndex];
+        const core = document.getElementById("game-core");
+
+        let html = `
+            <div class="clue-box">🎯 ${currentData.clue}</div>
+            
+            <div class="board-slots">
+        `;
+
+        for (let i = 0; i < currentData.answer.length; i++) {
+            const sel = currentSelection[i];
+            if (sel) {
+                html += `<div class="slot filled" onclick="removeLetter(${i})">${sel.letter}</div>`;
+            } else {
+                html += `<div class="slot"></div>`;
+            }
+        }
+
+        html += `
+            </div>
+            
+            <div class="rack-container">
+                <div class="scrabble-rack">
+        `;
+
+        shuffledLetters.forEach(item => {
+            const used = currentSelection.some(s => s.id === item.id);
+            html += `
+                <div class="tile ${used ? 'used' : ''}" onclick="selectLetter(${item.id}, '${item.letter}')">
+                    ${item.letter}
+                </div>
+            `;
+        });
+
+        html += `
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-clear" onclick="clearSelection()">BORRAR</button>
+                <button class="btn btn-submit" onclick="validateSelection()">ENTER</button>
+            </div>
+        `;
+
+        core.innerHTML = html;
+    }
+
+    function selectLetter(id, letter) {
+        initAudio(); // Activa contexto por interacción
+        const targetLen = dataset[currentIndex].answer.length;
+        if (currentSelection.length >= targetLen) return;
+        currentSelection.push({ id, letter });
+        renderUI();
+    }
+
+    function removeLetter(index) {
+        currentSelection.splice(index, 1);
+        renderUI();
+    }
+
+    function clearSelection() {
+        currentSelection = [];
+        renderUI();
+    }
+
+    function validateSelection() {
+        const currentData = dataset[currentIndex];
+        const constructedWord = currentSelection.map(s => s.letter).join("");
+
+        if (constructedWord.length < currentData.answer.length) return;
+
+        if (constructedWord === currentData.answer) {
+            // Acierto: Explosión de papeles, sonido gol, suma puntos
+            score += 100;
+            document.getElementById("hud-score").innerText = String(score).padStart(5, '0');
+            playGoalSound();
+            createConfetti();
+            unlockNextButton();
+        } else {
+            // Error: Tormenta/Lluvia, sonido lamento "uhhh"
+            playBooSound();
+            startStorm();
+        }
+    }
+
+    function unlockNextButton() {
+        document.querySelector(".btn-clear").disabled = true;
+        document.querySelector(".btn-submit").disabled = true;
+
+        const nextBtn = document.createElement("button");
+        nextBtn.className = "btn btn-next";
+        nextBtn.innerText = currentIndex === dataset.length - 1 ? "VER DICTAMEN FINAL" : "SIGUIENTE NIVEL >>";
+        nextBtn.onclick = () => {
+            weatherMode = "idle";
+            particles = [];
+            currentIndex++;
+            initGame();
+        };
+        document.querySelector(".controls").appendChild(nextBtn);
+    }
+
+    function showEndGame() {
+        document.getElementById("progress-bar").style.width = "100%";
+        document.getElementById("hud-level").innerText = "END";
+        
+        let evaluation = "ARCADE OVER";
+        if (score >= 2500) evaluation = "RANK: S (SOCIOLOGO DIOS)";
+        else if (score >= 1800) evaluation = "RANK: A (GRADUADO PRO)";
+
+        document.getElementById("game-core").innerHTML = `
+            <div style="text-align:center; padding: 15px 0;">
+                <h2 style="color:var(--neon-yellow); font-size:18px; margin:0 0 10px 0;">SIMULACIÓN TERMINADA</h2>
+                <div style="font-size:28px; font-weight:bold; color:var(--neon-green); margin-bottom:10px;">${score} PTS</div>
+                <p style="font-size:12px; color:#8b949e; line-height:1.4; margin-bottom:20px;">${evaluation}<br><br>Has procesado los 30 nodos principales de la teoría social planetaria.</p>
+                <button class="btn btn-next" style="width:100%;" onclick="restartGame()">REPLAY CAMPAÑA</button>
+            </div>
+        `;
+    }
+
+    function restartGame() {
+        currentIndex = 0;
+        score = 0;
+        document.getElementById("hud-score").innerText = "00000";
+        initGame();
+    }
+
+    window.onload = initGame;
+</script>
+
+</body>
+</html>
